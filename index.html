@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Keuangan Pintar – OCR Struk Mahasiswa</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased">
+
+    <!-- Notifikasi Toast Otomatis -->
+    <div id="toastBox" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium transition"></div>
+
+    <!-- Modal Edit Transaksi -->
+    <div id="editModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-base font-bold text-white">Edit Catatan Keuangan</h3>
+                <button onclick="closeEditModal()" class="text-slate-400 hover:text-white text-sm cursor-pointer">✕</button>
+            </div>
+            <form onsubmit="submitEditTransaction(event)" class="space-y-3">
+                <input type="hidden" id="editIndex">
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Tanggal</label>
+                    <input type="text" id="editDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white outline-none">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Keperluan / Item</label>
+                    <input type="text" id="editDesc" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white outline-none">
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Jenis Arus Kas</label>
+                    <select id="editCategory" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white outline-none">
+                        <option value="Pemasukan">Uang Masuk (Uang Saku / Kiriman)</option>
+                        <option value="Pengeluaran">Uang Keluar (Kuliah / Jajan / Struk)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs text-slate-400 block mb-1">Nominal (Rp)</label>
+                    <input type="number" id="editAmount" min="1" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white outline-none">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" onclick="closeEditModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer">Simpan Perubahan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Header & Navigasi -->
+    <header class="border-b border-slate-800/90 bg-slate-950/90 backdrop-blur sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-4">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-pink-500 flex items-center justify-center text-base font-bold shadow-lg">
+                    🎓
+                </div>
+                <div>
+                    <span class="font-bold text-base tracking-tight text-white">Keuangan Pintar <span class="text-indigo-400">– Mahasiswa</span></span>
+                    <span class="hidden sm:inline-block ml-2 text-[11px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">OCR Struk</span>
+                </div>
+            </div>
+
+            <nav class="flex flex-wrap items-center gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-800">
+                <button onclick="switchTab('dashboard')" id="nav-dashboard" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow transition cursor-pointer">
+                    Dashboard
+                </button>
+                <button onclick="switchTab('scan')" id="nav-scan" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+                    Upload Struk
+                </button>
+                <button onclick="switchTab('manual')" id="nav-manual" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+                    Catat Manual
+                </button>
+                <button onclick="switchTab('history')" id="nav-history" class="px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer">
+                    Riwayat
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Hero Ringkas Khusus Mahasiswa -->
+    <section class="border-b border-slate-800/80 bg-gradient-to-b from-indigo-950/35 via-slate-950 to-slate-950">
+        <div class="max-w-6xl mx-auto px-4 py-8 md:py-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+            <div class="space-y-3 max-w-2xl">
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                        Untuk Mahasiswa & Anak Kos
+                    </span>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                        CamScanner + OCR
+                    </span>
+                    <span class="px-3 py-1 rounded-full text-xs font-semibold bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                        Anti-Dobel
+                    </span>
+                </div>
+
+                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-white leading-tight">
+                    Atur Uang Saku & Pengeluaran Kuliah <span class="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">Otomatis dari Struk</span>
+                </h1>
+
+                <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                    Dirancang simpel untuk kebutuhan kuliah—mulai dari uang bulanan/kiriman, jajan, cetak tugas, sampai scan struk belanja dengan pemrosesan 2 tahap tanpa duplikasi.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3 shrink-0">
+                <button onclick="goToTab('scan')" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-lg transition cursor-pointer">
+                    📸 Scan Struk
+                </button>
+                <button onclick="goToTab('manual')" class="px-5 py-2.5 rounded-xl text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 transition cursor-pointer">
+                    ✍️ Catat Manual
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <main id="workspace" class="max-w-6xl mx-auto px-4 py-8 space-y-6">
+
+        <!-- 1. DASHBOARD UTAMA (BERSIH, TANPA FORM MANUAL) -->
+        <section id="tab-dashboard" class="space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-400">Total Uang Masuk (Uang Saku / Kiriman)</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300">Masuk</span>
+                    </div>
+                    <p id="sumIncome" class="text-2xl font-bold text-emerald-400">Rp 0</p>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-400">Total Pengeluaran Kuliah & Harian</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-300">Keluar</span>
+                    </div>
+                    <p id="sumExpense" class="text-2xl font-bold text-rose-400">Rp 0</p>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 p-5 rounded-2xl shadow-lg">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-medium text-slate-400">Sisa Uang Pegangan</span>
+                        <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300">Saldo</span>
+                    </div>
+                    <p id="sumBalance" class="text-2xl font-bold text-indigo-400">Rp 0</p>
+                </div>
+            </div>
+
+            <!-- Grafik Utama -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-slate-900/90 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                    <h3 class="text-base font-bold text-white mb-1">Porsi Uang Masuk vs Pengeluaran</h3>
+                    <p class="text-xs text-slate-400 mb-4">Gambaran perbandingan uang saku/pemasukan dan total pengeluaran.</p>
+                    <div class="h-64 flex items-center justify-center">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/90 border border-slate-800 p-6 rounded-2xl shadow-xl">
+                    <h3 class="text-base font-bold text-white mb-1">Grafik Nominal per Transaksi</h3>
+                    <p class="text-xs text-slate-400 mb-4">Pergerakan nominal dari setiap transaksi yang tercatat.</p>
+                    <div class="h-64 flex items-center justify-center">
+                        <canvas id="lineChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ringkasan Sumber Pencatatan Mahasiswa -->
+            <div class="bg-slate-900/90 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-base font-bold text-white">Ringkasan Sumber Catatan Mahasiswa</h3>
+                        <p class="text-xs text-slate-400">Rekap otomatis berdasarkan cara pencatatan (scan struk vs input manual uang saku/keperluan).</p>
+                    </div>
+                    <button onclick="goToTab('history')" class="text-xs font-semibold text-indigo-400 hover:text-indigo-300 cursor-pointer">
+                        Buka Tabel Riwayat →
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+                        <span class="text-xs text-slate-400 block">Dari Scan Struk OCR</span>
+                        <p id="statScanTotal" class="text-lg font-bold text-rose-400 mt-1">Rp 0</p>
+                        <span id="statScanCount" class="text-[11px] text-slate-500">0 struk</span>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+                        <span class="text-xs text-slate-400 block">Uang Saku / Pemasukan Manual</span>
+                        <p id="statManualIncome" class="text-lg font-bold text-emerald-400 mt-1">Rp 0</p>
+                        <span id="statManualIncomeCount" class="text-[11px] text-slate-500">0 catatan</span>
+                    </div>
+
+                    <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-4">
+                        <span class="text-xs text-slate-400 block">Pengeluaran Manual (Kos / Cetak / Jajan)</span>
+                        <p id="statManualExpense" class="text-lg font-bold text-amber-300 mt-1">Rp 0</p>
+                        <span id="statManualExpenseCount" class="text-[11px] text-slate-500">0 catatan</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 2. HALAMAN UPLOAD STRUK -->
+        <section id="tab-scan" class="hidden space-y-6">
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+                <div>
+                    <h2 class="text-xl font-bold text-white">Upload & Ekstraksi Struk (2 Tahap)</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Tahap 1: Crop & sharpen ala CamScanner • Tahap 2: Ekstraksi tanggal & total OCR (anti-dobel).</p>
+                </div>
+
+                <label id="dropZone" class="block border-2 border-dashed border-slate-700 hover:border-indigo-400 rounded-2xl p-7 text-center cursor-pointer transition bg-slate-950/60">
+                    <div class="text-3xl mb-2">🧾</div>
+                    <span class="block text-sm font-semibold text-slate-200">Klik atau drag & drop gambar struk di sini</span>
+                    <span class="block text-xs text-slate-400 mt-1">Format JPG, JPEG, atau PNG</span>
+                    <input type="file" id="receiptInput" accept="image/*" onchange="previewOriginal(event)" class="hidden">
+                </label>
+
+                <div id="origPreviewBox" class="hidden bg-slate-950/80 p-4 rounded-xl border border-slate-800">
+                    <div class="flex items-center justify-between mb-2">
+                        <p id="origFileName" class="text-xs font-medium text-slate-300">Preview Gambar Asli</p>
+                        <span class="text-[11px] text-slate-500">Siap diproses</span>
+                    </div>
+                    <img id="origPreviewImg" src="" alt="Preview Asli" class="max-h-64 mx-auto rounded-lg object-contain">
+                </div>
+
+                <button onclick="uploadReceipt()" class="w-full bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white font-semibold py-3.5 rounded-xl shadow-lg transition cursor-pointer">
+                    🚀 Proses OCR & Simpan Otomatis
+                </button>
+
+                <div id="loading" class="hidden text-center py-4 text-indigo-300 animate-pulse text-sm font-medium">
+                    Menjalankan Tahap 1 (CamScanner) & Tahap 2 (Ekstraksi OCR)...
+                </div>
+            </div>
+
+            <div id="resultContainer" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-6 shadow-xl space-y-5">
+                <div id="statusBanner" class="p-3.5 rounded-xl text-sm font-medium border"></div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                    <div class="bg-slate-950/80 p-4 rounded-xl border border-slate-800 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-indigo-300">Tahap 1 • Hasil CamScanner</p>
+                            <span class="text-[11px] text-slate-400">Crop & Sharpen</span>
+                        </div>
+                        <div class="bg-slate-900 rounded-lg p-2 border border-slate-800/80 flex items-center justify-center min-h-[260px]">
+                            <img id="camscannerImg" src="" alt="Hasil CamScanner" class="max-h-72 mx-auto rounded object-contain">
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-950/80 p-4 rounded-xl border border-slate-800 space-y-3">
+                        <div class="flex items-center justify-between">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-emerald-300">Tahap 2 • Hasil Ekstraksi OCR</p>
+                            <span class="text-[11px] text-slate-400">Tesseract</span>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800">
+                                <span class="text-slate-400 text-xs block">Tanggal</span>
+                                <p id="resDate" class="text-base font-bold text-emerald-400 mt-1">-</p>
+                            </div>
+                            <div class="bg-slate-900 p-3.5 rounded-xl border border-slate-800">
+                                <span class="text-slate-400 text-xs block">Total</span>
+                                <p id="resTotal" class="text-base font-bold text-indigo-400 mt-1">Rp 0</p>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="text-slate-400 text-xs block mb-1.5">Teks Hasil OCR</span>
+                            <pre id="resRawText" class="bg-slate-900 text-slate-300 text-xs p-3.5 rounded-xl border border-slate-800 max-h-48 overflow-y-auto whitespace-pre-wrap leading-relaxed"></pre>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3. HALAMAN TERPISAH: CATAT MANUAL (UANG SAKU / KEBUTUHAN KULIAH) -->
+        <section id="tab-manual" class="hidden space-y-6">
+            <div class="bg-slate-900/90 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-5 max-w-3xl mx-auto">
+                <div>
+                    <h2 class="text-xl font-bold text-white">Catat Uang Masuk / Pengeluaran Manual</h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Cocok untuk mencatat uang saku/kiriman bulanan, beasiswa, atau pengeluaran tanpa struk (bayar kos, fotokopi, transport).</p>
+                </div>
+
+                <form id="manualForm" onsubmit="addManualTransaction(event)" class="space-y-4">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Tanggal</label>
+                            <input type="text" id="manDate" placeholder="Cth: 02 Des 2026" required class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Jenis Catatan</label>
+                            <select id="manCategory" class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none">
+                                <option value="Pemasukan">Uang Masuk (Uang Saku / Kiriman)</option>
+                                <option value="Pengeluaran">Uang Keluar (Keperluan Kuliah / Jajan)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Keperluan / Keterangan</label>
+                            <input type="text" id="manDesc" placeholder="Cth: Uang bulanan / Cetak tugas / Kos" required class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none">
+                        </div>
+                        <div>
+                            <label class="text-xs text-slate-400 block mb-1">Nominal (Rp)</label>
+                            <input type="number" id="manAmount" min="1" placeholder="Cth: 500000" required class="w-full bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3.5 py-2.5 text-sm text-slate-100 outline-none">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl px-4 py-3 text-sm shadow transition cursor-pointer">
+                        + Simpan Catatan Manual
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- 4. HALAMAN RIWAYAT TRANSAKSI -->
+        <section id="tab-history" class="hidden space-y-6">
+            <div class="bg-slate-900/90 border border-slate-800 p-6 rounded-2xl shadow-xl space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-xl font-bold text-white">Riwayat Transaksi</h2>
+                        <p id="txCount" class="text-xs text-slate-400">0 transaksi tercatat</p>
+                    </div>
+                    <a href="/api/download-excel" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow transition">
+                        ⬇ Download Excel (.xlsx)
+                    </a>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <input type="text" id="searchInput" oninput="applyFilters()" placeholder="Cari tanggal / keperluan..." class="sm:col-span-2 bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none">
+                    <select id="filterCategory" onchange="applyFilters()" class="bg-slate-950 border border-slate-700 focus:border-indigo-400 rounded-xl px-3.5 py-2 text-sm text-slate-100 outline-none">
+                        <option value="ALL">Semua Arus Kas</option>
+                        <option value="Pemasukan">Uang Masuk</option>
+                        <option value="Pengeluaran">Uang Keluar</option>
+                    </select>
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="border-b border-slate-800 text-slate-400 text-xs uppercase tracking-wider">
+                                <th class="py-3 px-4">Tanggal</th>
+                                <th class="py-3 px-4">Keperluan / Item</th>
+                                <th class="py-3 px-4">Jenis</th>
+                                <th class="py-3 px-4">Sumber</th>
+                                <th class="py-3 px-4 text-right">Nominal</th>
+                                <th class="py-3 px-4 text-center">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transactionTableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        let allTransactionsCache = [];
+        let pieChartInstance = null;
+        let lineChartInstance = null;
+        let toastTimer = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            setupDragAndDrop();
+            loadTransactions();
+        });
+
+        function showToast(msg, type = "info") {
+            const box = document.getElementById('toastBox');
+            if (!box) return;
+            if (toastTimer) clearTimeout(toastTimer);
+
+            if (type === "warn") {
+                box.className = "fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium bg-amber-950/95 border-amber-500/50 text-amber-200";
+            } else if (type === "error") {
+                box.className = "fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium bg-rose-950/95 border-rose-500/50 text-rose-200";
+            } else {
+                box.className = "fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl shadow-2xl border text-sm font-medium bg-emerald-950/95 border-emerald-500/50 text-emerald-200";
+            }
+
+            box.innerText = msg;
+            box.classList.remove('hidden');
+            toastTimer = setTimeout(() => {
+                box.classList.add('hidden');
+            }, 4000);
+        }
+
+        function setupDragAndDrop() {
+            const dropZone = document.getElementById('dropZone');
+            const input = document.getElementById('receiptInput');
+            if (!dropZone || !input) return;
+
+            ['dragenter', 'dragover'].forEach(evt => {
+                dropZone.addEventListener(evt, e => {
+                    e.preventDefault();
+                    dropZone.classList.add('border-indigo-400');
+                });
+            });
+            ['dragleave', 'drop'].forEach(evt => {
+                dropZone.addEventListener(evt, e => {
+                    e.preventDefault();
+                    dropZone.classList.remove('border-indigo-400');
+                });
+            });
+            dropZone.addEventListener('drop', e => {
+                if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                    input.files = e.dataTransfer.files;
+                    previewOriginal({ target: input });
+                }
+            });
+        }
+
+        function goToTab(tab) {
+            switchTab(tab);
+            document.getElementById('workspace').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function switchTab(tab) {
+            const tabs = ['dashboard', 'scan', 'manual', 'history'];
+            tabs.forEach(t => {
+                const sec = document.getElementById(`tab-${t}`);
+                const btn = document.getElementById(`nav-${t}`);
+                if (t === tab) {
+                    sec.classList.remove('hidden');
+                    btn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-indigo-600 text-white shadow transition cursor-pointer";
+                } else {
+                    sec.classList.add('hidden');
+                    btn.className = "px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition cursor-pointer";
+                }
+            });
+            if (tab === 'dashboard') {
+                renderCharts(allTransactionsCache);
+            }
+        }
+
+        function previewOriginal(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            document.getElementById('origFileName').innerText = "File: " + file.name;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                document.getElementById('origPreviewImg').src = e.target.result;
+                document.getElementById('origPreviewBox').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        async function uploadReceipt() {
+            const fileInput = document.getElementById('receiptInput');
+            if (fileInput.files.length === 0) {
+                alert("Pilih gambar struk terlebih dahulu!");
+                return;
+            }
+            const formData = new FormData();
+            formData.append("file", fileInput.files[0]);
+
+            document.getElementById('loading').classList.remove('hidden');
+            document.getElementById('resultContainer').classList.add('hidden');
+
+            try {
+                const response = await fetch('/api/scan-receipt', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (response.ok && data.status === 'success') {
+                    const numVal = Number(data.jumlah_angka);
+                    const safeAmount = Number.isFinite(numVal) ? numVal : 0;
+                    const safeTotalText = data.total && !String(data.total).includes("NaN")
+                        ? String(data.total)
+                        : "Rp " + safeAmount.toLocaleString('id-ID');
+
+                    document.getElementById('camscannerImg').src = data.camscanner_image || "";
+                    document.getElementById('resDate').innerText = data.tanggal || "-";
+                    document.getElementById('resTotal').innerText = safeTotalText;
+                    document.getElementById('resRawText').innerText = data.raw_text || "-";
+
+                    const banner = document.getElementById('statusBanner');
+                    if (data.duplicate) {
+                        banner.className = "p-3.5 rounded-xl text-sm font-medium border bg-amber-500/15 border-amber-500/40 text-amber-200";
+                        banner.innerText = "ℹ️ " + (data.message || "Struk ini sudah ada dan sudah tersimpan sebelumnya.");
+                        showToast(banner.innerText, "warn");
+                    } else {
+                        banner.className = "p-3.5 rounded-xl text-sm font-medium border bg-emerald-500/15 border-emerald-500/40 text-emerald-200";
+                        banner.innerText = "✓ " + (data.message || "Struk berhasil disimpan.");
+                        showToast(banner.innerText, "info");
+                    }
+
+                    document.getElementById('resultContainer').classList.remove('hidden');
+                    setTransactionsData(data.all_transactions);
+                } else {
+                    alert("Error dari Server: " + (data.detail || JSON.stringify(data)));
+                }
+            } catch (err) {
+                alert("Koneksi ke server terputus (" + err.message + ").");
+            } finally {
+                document.getElementById('loading').classList.add('hidden');
+            }
+        }
+
+        async function addManualTransaction(event) {
+            event.preventDefault();
+            const parsedAmount = parseInt(document.getElementById('manAmount').value, 10);
+            const payload = {
+                tanggal: document.getElementById('manDate').value,
+                keterangan: document.getElementById('manDesc').value,
+                kategori: document.getElementById('manCategory').value,
+                jumlah: Number.isFinite(parsedAmount) ? parsedAmount : 0
+            };
+
+            try {
+                const response = await fetch('/api/add-transaction', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (response.ok && data.status === 'success') {
+                    document.getElementById('manualForm').reset();
+                    setTransactionsData(data.all_transactions);
+                    if (data.duplicate) {
+                        showToast("ℹ️ Catatan yang sama sudah ada dan sudah tersimpan sebelumnya!", "warn");
+                    } else {
+                        showToast("✓ Catatan manual berhasil disimpan!", "info");
+                    }
+                } else {
+                    alert("Error saat menyimpan: " + (data.detail || JSON.stringify(data)));
+                }
+            } catch (err) {
+                alert("Koneksi ke server terputus (" + err.message + ").");
+            }
+        }
+
+        function openEditModal(rowIndex) {
+            const tx = allTransactionsCache.find(item => item._row_index === rowIndex);
+            if (!tx) return;
+
+            document.getElementById('editIndex').value = rowIndex;
+            document.getElementById('editDate').value = tx.Tanggal || "";
+            document.getElementById('editDesc').value = tx.Keterangan || "";
+            document.getElementById('editCategory').value = tx.Kategori === "Pemasukan" ? "Pemasukan" : "Pengeluaran";
+            document.getElementById('editAmount').value = Number(tx.Jumlah) || 0;
+            document.getElementById('editModal').classList.remove('hidden');
+        }
+
+        function closeEditModal() {
+            document.getElementById('editModal').classList.add('hidden');
+        }
+
+        async function submitEditTransaction(event) {
+            event.preventDefault();
+            const payload = {
+                index: parseInt(document.getElementById('editIndex').value, 10),
+                tanggal: document.getElementById('editDate').value,
+                keterangan: document.getElementById('editDesc').value,
+                kategori: document.getElementById('editCategory').value,
+                jumlah: parseInt(document.getElementById('editAmount').value, 10) || 0
+            };
+
+            try {
+                const response = await fetch('/api/update-transaction', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+                if (response.ok && data.status === 'success') {
+                    closeEditModal();
+                    setTransactionsData(data.all_transactions);
+                    showToast("✓ Catatan berhasil diperbarui!", "info");
+                } else {
+                    alert("Gagal mengedit: " + (data.detail || JSON.stringify(data)));
+                }
+            } catch (err) {
+                alert("Koneksi ke server terputus (" + err.message + ").");
+            }
+        }
+
+        async function deleteTransaction(rowIndex) {
+            if (!confirm("Yakin mau menghapus catatan ini?")) return;
+
+            try {
+                const response = await fetch('/api/delete-transaction', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ index: rowIndex })
+                });
+                const data = await response.json();
+                if (response.ok && data.status === 'success') {
+                    setTransactionsData(data.all_transactions);
+                    showToast("✓ Catatan berhasil dihapus.", "info");
+                } else {
+                    alert("Gagal menghapus: " + (data.detail || JSON.stringify(data)));
+                }
+            } catch (err) {
+                alert("Koneksi ke server terputus (" + err.message + ").");
+            }
+        }
+
+        async function loadTransactions() {
+            try {
+                const response = await fetch('/api/transactions');
+                if (response.ok) {
+                    const transactions = await response.json();
+                    setTransactionsData(transactions);
+                }
+            } catch (err) {
+                console.error("Gagal memuat data:", err);
+            }
+        }
+
+        function setTransactionsData(transactions) {
+            allTransactionsCache = Array.isArray(transactions) ? transactions : [];
+            updateSummaryCards(allTransactionsCache);
+            applyFilters();
+            renderCharts(allTransactionsCache);
+        }
+
+        function updateSummaryCards(list) {
+            let totalIncome = 0, totalExpense = 0;
+            let scanTotal = 0, scanCount = 0;
+            let manIncTotal = 0, manIncCount = 0;
+            let manExpTotal = 0, manExpCount = 0;
+
+            list.forEach(tx => {
+                const num = Number(tx.Jumlah);
+                const amount = Number.isFinite(num) ? num : 0;
+                const isIncome = tx.Kategori === 'Pemasukan';
+                const isScan = (tx.Sumber || '').toLowerCase().includes('scan');
+
+                if (isIncome) {
+                    totalIncome += amount;
+                    manIncTotal += amount;
+                    manIncCount += 1;
+                } else {
+                    totalExpense += amount;
+                    if (isScan) {
+                        scanTotal += amount;
+                        scanCount += 1;
+                    } else {
+                        manExpTotal += amount;
+                        manExpCount += 1;
+                    }
+                }
+            });
+
+            const balance = totalIncome - totalExpense;
+
+            document.getElementById('sumIncome').innerText = `Rp ${totalIncome.toLocaleString('id-ID')}`;
+            document.getElementById('sumExpense').innerText = `Rp ${totalExpense.toLocaleString('id-ID')}`;
+            document.getElementById('sumBalance').innerText = `Rp ${balance.toLocaleString('id-ID')}`;
+
+            document.getElementById('statScanTotal').innerText = `Rp ${scanTotal.toLocaleString('id-ID')}`;
+            document.getElementById('statScanCount').innerText = `${scanCount} struk`;
+
+            document.getElementById('statManualIncome').innerText = `Rp ${manIncTotal.toLocaleString('id-ID')}`;
+            document.getElementById('statManualIncomeCount').innerText = `${manIncCount} catatan`;
+
+            document.getElementById('statManualExpense').innerText = `Rp ${manExpTotal.toLocaleString('id-ID')}`;
+            document.getElementById('statManualExpenseCount').innerText = `${manExpCount} catatan`;
+        }
+
+        function applyFilters() {
+            const q = (document.getElementById('searchInput')?.value || '').toLowerCase().trim();
+            const cat = document.getElementById('filterCategory')?.value || 'ALL';
+
+            const filtered = allTransactionsCache.filter(tx => {
+                const matchCat = cat === 'ALL' || tx.Kategori === cat;
+                const hay = `${tx.Tanggal || ''} ${tx.Keterangan || ''} ${tx.Sumber || ''}`.toLowerCase();
+                const matchQ = !q || hay.includes(q);
+                return matchCat && matchQ;
+            });
+
+            renderTable(filtered);
+        }
+
+        function renderTable(list) {
+            const tbody = document.getElementById('transactionTableBody');
+            tbody.innerHTML = '';
+            document.getElementById('txCount').innerText = `${list.length} transaksi ditampilkan`;
+
+            if (list.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-8 px-4 text-center text-slate-500">
+                            Belum ada transaksi yang cocok.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            list.forEach(tx => {
+                const num = Number(tx.Jumlah);
+                const amount = Number.isFinite(num) ? num : 0;
+                const isIncome = tx.Kategori === 'Pemasukan';
+                const rIdx = tx._row_index;
+
+                const row = document.createElement('tr');
+                row.className = "hover:bg-slate-800/40 transition";
+                row.innerHTML = `
+                    <td class="py-3.5 px-4 text-slate-300 whitespace-nowrap">${tx.Tanggal || '-'}</td>
+                    <td class="py-3.5 px-4 font-medium text-white">${tx.Keterangan || '-'}</td>
+                    <td class="py-3.5 px-4">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${isIncome ? 'bg-emerald-500/15 text-emerald-300' : 'bg-rose-500/15 text-rose-300'}">
+                            ${isIncome ? 'Uang Masuk' : 'Uang Keluar'}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-slate-400">${tx.Sumber || 'Catatan'}</td>
+                    <td class="py-3.5 px-4 font-semibold text-right whitespace-nowrap ${isIncome ? 'text-emerald-400' : 'text-rose-400'}">
+                        ${isIncome ? '+' : '-'} Rp ${amount.toLocaleString('id-ID')}
+                    </td>
+                    <td class="py-3.5 px-4 text-center whitespace-nowrap space-x-1.5">
+                        <button onclick="openEditModal(${rIdx})" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-indigo-500/20 hover:bg-indigo-500/35 text-indigo-300 border border-indigo-500/30 transition cursor-pointer">
+                            Edit
+                        </button>
+                        <button onclick="deleteTransaction(${rIdx})" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/30 transition cursor-pointer">
+                            Hapus
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderCharts(list) {
+            if (typeof Chart === 'undefined') return;
+
+            let income = 0, expense = 0;
+            const labels = [];
+            const values = [];
+
+            list.forEach((tx, idx) => {
+                const amt = Number(tx.Jumlah) || 0;
+                if (tx.Kategori === 'Pemasukan') income += amt;
+                else expense += amt;
+                labels.push(`#${idx + 1}`);
+                values.push(amt);
+            });
+
+            const pieCtx = document.getElementById('pieChart');
+            if (pieCtx) {
+                if (pieChartInstance) pieChartInstance.destroy();
+                pieChartInstance = new Chart(pieCtx, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Uang Masuk', 'Uang Keluar'],
+                        datasets: [{
+                            data: [income, expense],
+                            backgroundColor: ['#10b981', '#f43f5e'],
+                            borderColor: '#0f172a',
+                            borderWidth: 2
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { labels: { color: '#cbd5e1' } } }
+                    }
+                });
+            }
+
+            const lineCtx = document.getElementById('lineChart');
+            if (lineCtx) {
+                if (lineChartInstance) lineChartInstance.destroy();
+                lineChartInstance = new Chart(lineCtx, {
+                    type: 'line',
+                    data: {
+                        labels: labels.length ? labels : ['0'],
+                        datasets: [{
+                            label: 'Nominal (Rp)',
+                            data: values.length ? values : [0],
+                            borderColor: '#818cf8',
+                            backgroundColor: 'rgba(129, 140, 248, 0.2)',
+                            tension: 0.35,
+                            fill: true
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { labels: { color: '#cbd5e1' } } },
+                        scales: {
+                            x: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } },
+                            y: { ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.1)' } }
+                        }
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
